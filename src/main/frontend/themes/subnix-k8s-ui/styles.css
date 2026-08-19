@@ -1,0 +1,387 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* Same design tokens as tinox-devui / tinox-central's registry-frontend
+   theme (dark, glassy, cyan/violet-accented) -- copied 1:1 so this app
+   reads as the same visual family, not a different tool (see PLAN.md's
+   architecture decisions). Status-phase colors below (in the "Status
+   colors (pod phases, node conditions)" section) are new -- everything
+   else is unchanged from tinox-devui/src/main/frontend/themes/tinox-devui/styles.css. */
+html {
+    --lumo-base-color: #070b14;
+    --lumo-body-text-color: #e2e8f0;
+    --lumo-secondary-text-color: #93a4bd;
+
+    --lumo-primary-color: #22d3ee;
+    --lumo-primary-color-50pct: rgba(34, 211, 238, 0.5);
+    --lumo-primary-color-10pct: rgba(34, 211, 238, 0.12);
+    --lumo-primary-text-color: #67e8f9;
+    --lumo-primary-contrast-color: #041018;
+
+    --lumo-error-color: #fb7185;
+    --lumo-success-color: #34d399;
+
+    --lumo-font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --lumo-border-radius-m: 10px;
+    --lumo-border-radius-l: 16px;
+
+    --k8sui-accent-2: #a78bfa;
+    --k8sui-glass: rgba(17, 25, 43, 0.6);
+    --k8sui-glass-border: rgba(103, 232, 249, 0.16);
+
+    /* Status colors (pod phases, node conditions, ...) -- reuses the
+       existing green/amber/rose (already the get/put/delete method-badge
+       colors below) for good/warning/critical; "serious" (an orange) is
+       the one genuinely new color this project adds. Validated with the
+       dataviz skill's validate_palette.js against this dark surface
+       (#070b14): all four clear 3:1 contrast. Always paired with an icon
+       + label where used (see .k8sui-status-pill.phase-*), never color
+       alone. */
+    --k8sui-status-good: #34d399;
+    --k8sui-status-warning: #f0b429;
+    --k8sui-status-serious: #f97316;
+    --k8sui-status-critical: #fb7185;
+
+    color-scheme: dark;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+        radial-gradient(60rem 32rem at 12% -10%, rgba(34, 211, 238, 0.14), transparent 60%),
+        radial-gradient(50rem 30rem at 110% 10%, rgba(167, 139, 250, 0.12), transparent 55%),
+        linear-gradient(180deg, #05070d 0%, #070b14 40%, #060910 100%);
+    background-attachment: fixed;
+}
+
+/* Faint HUD grid overlay behind every view */
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+        linear-gradient(rgba(103, 232, 249, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(103, 232, 249, 0.035) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(80% 60% at 50% 0%, black, transparent 75%);
+}
+
+/* ---- Page shell ------------------------------------------------------ */
+.k8sui-shell {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 2.5rem clamp(1.25rem, 4vw, 4rem);
+    gap: 1.5rem;
+}
+
+.k8sui-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.k8sui-title {
+    margin: 0;
+    font-family: 'Space Grotesk', 'JetBrains Mono', var(--lumo-font-family);
+    font-weight: 700;
+    font-size: clamp(1.75rem, 2.4vw, 2.4rem);
+    letter-spacing: 0.01em;
+    background: linear-gradient(120deg, #f8fafc 0%, #67e8f9 55%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.k8sui-subtitle {
+    margin: 0;
+    color: var(--lumo-secondary-text-color);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.02em;
+}
+
+.k8sui-subtitle::before {
+    content: '> ';
+    color: var(--lumo-primary-text-color);
+}
+
+/* ---- Glass surfaces (search bar, grids, detail panels) ---------------- */
+.k8sui-surface {
+    background: var(--k8sui-glass);
+    border: 1px solid var(--k8sui-glass-border);
+    border-radius: var(--lumo-border-radius-l);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2), 0 20px 60px -30px rgba(34, 211, 238, 0.25);
+    padding: 0.25rem;
+    overflow: hidden;
+}
+
+vaadin-text-field.k8sui-search {
+    --lumo-contrast-10pct: rgba(148, 163, 184, 0.14);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+vaadin-text-field.k8sui-search::part(input-field) {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid var(--k8sui-glass-border);
+    border-radius: var(--lumo-border-radius-m);
+}
+
+vaadin-text-field.k8sui-search::part(input-field):focus-within {
+    border-color: var(--lumo-primary-color);
+    box-shadow: 0 0 0 3px var(--lumo-primary-color-10pct);
+}
+
+/* ---- Grid ------------------------------------------------------------- */
+vaadin-grid {
+    background: transparent;
+    border: none;
+    font-family: 'Inter', var(--lumo-font-family);
+}
+
+vaadin-grid::part(header-cell) {
+    background: rgba(34, 211, 238, 0.05);
+    color: var(--lumo-primary-text-color);
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    border-bottom: 1px solid rgba(103, 232, 249, 0.2);
+}
+
+vaadin-grid::part(cell) {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+}
+
+vaadin-grid::part(row):hover {
+    background: rgba(34, 211, 238, 0.055);
+}
+
+vaadin-grid::part(body-cell) {
+    color: var(--lumo-body-text-color);
+}
+
+/* ---- Links / buttons styled as pill "chips" --------------------------- */
+.k8sui-surface a,
+vaadin-grid a {
+    color: var(--lumo-primary-text-color);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+vaadin-button.k8sui-pill-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    background: rgba(34, 211, 238, 0.06);
+    color: var(--lumo-primary-text-color);
+    font-weight: 500;
+    min-height: unset;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+vaadin-button.k8sui-pill-button:hover {
+    background: rgba(34, 211, 238, 0.16);
+    border-color: var(--lumo-primary-color);
+    box-shadow: 0 0 16px -2px rgba(34, 211, 238, 0.55);
+}
+
+/* HTTP method badges (REST endpoints view) */
+.k8sui-method-badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+.k8sui-method-badge.get    { color: #34d399; border: 1px solid #34d399; background: rgba(52,211,153,0.08); }
+.k8sui-method-badge.post   { color: #22d3ee; border: 1px solid #22d3ee; background: rgba(34,211,238,0.08); }
+.k8sui-method-badge.put    { color: #f0b429; border: 1px solid #f0b429; background: rgba(240,180,41,0.08); }
+.k8sui-method-badge.patch  { color: #f0b429; border: 1px solid #f0b429; background: rgba(240,180,41,0.08); }
+.k8sui-method-badge.delete { color: #fb7185; border: 1px solid #fb7185; background: rgba(251,113,133,0.08); }
+
+/* Boolean status pill (CDI "instantiated" column) */
+.k8sui-status-pill {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.k8sui-status-pill.yes { color: #34d399; border: 1px solid #34d399; background: rgba(52,211,153,0.08); }
+.k8sui-status-pill.no  { color: var(--lumo-secondary-text-color); border: 1px solid var(--k8sui-glass-border); }
+
+/* Status pill by role (pod phases, node conditions, ...) -- same shape as
+   .k8sui-status-pill.yes/.no above, driven by the --k8sui-status-* tokens.
+   Always used with a text label (this class only sets color/border, the
+   label text itself is the caller's job), matching the "status color never
+   alone" rule. */
+.k8sui-status-pill.status-good     { color: var(--k8sui-status-good);     border: 1px solid var(--k8sui-status-good);     background: rgba(52,211,153,0.08); }
+.k8sui-status-pill.status-warning  { color: var(--k8sui-status-warning);  border: 1px solid var(--k8sui-status-warning);  background: rgba(240,180,41,0.08); }
+.k8sui-status-pill.status-serious  { color: var(--k8sui-status-serious);  border: 1px solid var(--k8sui-status-serious);  background: rgba(249,115,22,0.08); }
+.k8sui-status-pill.status-critical { color: var(--k8sui-status-critical); border: 1px solid var(--k8sui-status-critical); background: rgba(251,113,133,0.08); }
+
+/* ---- Stat tiles (KPI row, e.g. the Overview dashboard) ----------------- */
+.k8sui-stat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.k8sui-stat-tile {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.k8sui-stat-label {
+    margin: 0;
+    color: var(--lumo-secondary-text-color);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.k8sui-stat-value {
+    margin: 0;
+    font-family: 'Space Grotesk', var(--lumo-font-family);
+    font-weight: 700;
+    font-size: 2.4rem;
+    line-height: 1.1;
+    color: var(--lumo-body-text-color);
+    font-variant-numeric: proportional-nums;
+}
+
+/* ---- App shell (side nav) -- new for tinox-devui; tinox-central's
+   registry-frontend has no nav shell of its own, every view builds its
+   own header instead (see TinoxHeader.java). This dashboard genuinely
+   needs a menu, so it gets a real AppLayout + SideNav. ------------------ */
+vaadin-app-layout {
+    background: transparent;
+}
+
+vaadin-app-layout::part(navbar) {
+    background: var(--k8sui-glass);
+    border-bottom: 1px solid var(--k8sui-glass-border);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+}
+
+/* Narrow screens (Phase 16 responsive check): the context/namespace
+   ComboBoxes (14rem fixed width each) plus the title otherwise overflow
+   the viewport well before Vaadin's own drawer-collapse breakpoint kicks
+   in -- found live via a real narrow-viewport screenshot, not just
+   assumed. Lets the navbar wrap onto a second line and shrinks the
+   title/combobox footprint instead of letting content run off-screen. */
+@media (max-width: 700px) {
+    .k8sui-nav-title {
+        padding: 0.75rem 0.5rem 0.5rem;
+        font-size: 1rem;
+    }
+
+    /* Not scoped via vaadin-app-layout::part(navbar) as an ancestor --
+       found live (production build only, not Vaadin dev mode's more
+       lenient Vite pipeline): LightningCSS's strict minifier hard-rejects
+       a descendant combinator chained after a ::part() pseudo-element
+       ("Pseudo-elements ... can't be followed by selectors ..."). The
+       tag+class combination below already uniquely targets just the
+       navbar's two ComboBoxes (vaadin-text-field elements sharing the
+       .k8sui-search class, e.g. grid search boxes, don't match this tag
+       selector), so no ancestor scoping is actually needed here anyway. */
+    vaadin-combo-box.k8sui-search {
+        width: 45vw !important;
+        min-width: 9rem;
+    }
+}
+
+vaadin-app-layout::part(drawer) {
+    background: rgba(7, 11, 20, 0.72);
+    border-right: 1px solid var(--k8sui-glass-border);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.k8sui-nav-title {
+    font-family: 'Space Grotesk', 'JetBrains Mono', var(--lumo-font-family);
+    font-weight: 700;
+    font-size: 1.2rem;
+    letter-spacing: -0.2px;
+    background: linear-gradient(120deg, #f8fafc 0%, #67e8f9 55%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding: 1rem 1.25rem 0.5rem;
+}
+
+vaadin-side-nav {
+    padding: 0 0.5rem;
+}
+
+vaadin-side-nav-item {
+    color: var(--lumo-secondary-text-color);
+    border-radius: var(--lumo-border-radius-m);
+}
+
+vaadin-side-nav-item::part(link) {
+    border-left: 2px solid transparent;
+}
+
+vaadin-side-nav-item[active] {
+    color: var(--lumo-primary-text-color);
+    background: rgba(34, 211, 238, 0.08);
+}
+
+/* ---- Notifications, misc ----------------------------------------------- */
+vaadin-notification-card {
+    background: var(--k8sui-glass);
+    border: 1px solid var(--k8sui-glass-border);
+    color: var(--lumo-body-text-color);
+    backdrop-filter: blur(14px);
+}
+
+.k8sui-empty {
+    color: var(--lumo-secondary-text-color);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.9rem;
+}
+
+.k8sui-log-panel {
+    background: var(--k8sui-glass);
+    border: 1px solid var(--k8sui-glass-border);
+    border-radius: var(--lumo-border-radius-m);
+    padding: 1rem;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--lumo-body-text-color);
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+pre.k8sui-json {
+    background: var(--k8sui-glass);
+    border: 1px solid var(--k8sui-glass-border);
+    border-radius: var(--lumo-border-radius-m);
+    padding: 1rem;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.82rem;
+    color: var(--lumo-body-text-color);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

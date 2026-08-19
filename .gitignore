@@ -1,0 +1,30 @@
+# --- Maven / Quarkus / Vaadin ---
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+release.properties
+.flattened-pom.xml
+src/main/frontend/generated/
+src/main/frontend/node_modules/
+node_modules/
+.quarkus/cli/plugins/
+# package.json/package-lock.json/tsconfig.json/types.d.ts, src/main/frontend/index.html,
+# and src/main/bundles/ are NOT ignored -- Vaadin auto-generates them on first
+# `mvn quarkus:dev` and its own generated file headers + src/main/bundles/README.md
+# explicitly say to commit them (dev-mode frontend bundle, so other developers
+# don't have to recompile it).
+
+# --- editors / OS ---
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+*.swp
+*.swo
+
+# --- local env ---
+.env
