@@ -1,9 +1,11 @@
 package de.subnix.ui;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
@@ -14,47 +16,58 @@ import jakarta.inject.Inject;
 
 /**
  * Landing page: cluster-wide stat tiles (nodes/namespaces/pods) plus a
- * pod-phase breakdown row. A one-time load during route construction, not
- * poll-driven -- runs on the regular servlet request thread serving this
- * page load, not the Vert.x event-loop thread that push/poll requests use,
- * so it doesn't need Async offloading the way the poll-driven views from
- * Phase 4 on do (see PLAN.md's "Nicht-blockierende UI-Anbindung").
+ * pod-phase breakdown row. Renders a loading placeholder immediately, then
+ * fetches via Async -- with @Push active app-wide, even this route's own
+ * construction runs on the push channel/thread pool, not a plain per-request
+ * servlet thread (see Async's class comment and MainLayout, which had the
+ * same wrong assumption), so the cluster-wide overview() call (a pods list
+ * across every namespace) must not run inline here.
  */
 @Route(value = "", layout = MainLayout.class)
 public class OverviewView extends VerticalLayout
 {
+    private final VerticalLayout content = new VerticalLayout();
+
     @Inject
-    public OverviewView(OverviewService overview, ContextFilter contextFilter)
+    public OverviewView(OverviewService overview, ContextFilter contextFilter, Async async)
     {
         addClassName("k8sui-shell");
         add(new PageHeader("Overview", "cluster summary"));
 
-        OverviewInfo info;
-        try
-        {
-            info = overview.overview(contextFilter.getContext());
-        }
-        catch (Exception e)
-        {
-            Notification.show("Could not reach the cluster: " + e.getMessage());
-            info = null;
-        }
+        content.setPadding(false);
+        content.setSpacing(false);
+        add(content);
+        setWidthFull();
 
-        if (info == null)
-        {
-            Paragraph empty = new Paragraph("No data -- cluster unreachable.");
-            empty.addClassName("k8sui-empty");
-            add(empty);
-            setWidthFull();
-            return;
-        }
+        Paragraph loading = new Paragraph("Loading...");
+        loading.addClassName("k8sui-empty");
+        content.add(loading);
+
+        UI ui = UI.getCurrent();
+        async.run(ui,
+            () -> overview.overview(contextFilter.getContext()),
+            this::render,
+            error -> {
+                Notification n = Notification.show(
+                    "Could not reach the cluster: " + error.getMessage(), 8000, Notification.Position.MIDDLE);
+                n.addThemeVariants(NotificationVariant.LUMO_ERROR);
+                content.removeAll();
+                Paragraph empty = new Paragraph("No data -- cluster unreachable.");
+                empty.addClassName("k8sui-empty");
+                content.add(empty);
+            });
+    }
+
+    private void render(OverviewInfo info)
+    {
+        content.removeAll();
 
         FlexLayout stats = new FlexLayout(
             statTile("Nodes", info.nodeCount()),
             statTile("Namespaces", info.namespaceCount()),
             statTile("Pods", info.podCount()));
         stats.addClassName("k8sui-stat-row");
-        add(stats);
+        content.add(stats);
 
         FlexLayout phases = new FlexLayout(
             phasePill("Running", info.podsRunning(), "status-good"),
@@ -63,9 +76,7 @@ public class OverviewView extends VerticalLayout
             phasePill("Failed", info.podsFailed(), "status-critical"),
             phasePill("Unknown", info.podsUnknown(), "status-serious"));
         phases.getStyle().set("gap", "0.5rem").set("flex-wrap", "wrap").set("margin-top", "0.5rem");
-        add(phases);
-
-        setWidthFull();
+        content.add(phases);
     }
 
     private static Div statTile(String label, long value)

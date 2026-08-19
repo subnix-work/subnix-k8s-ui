@@ -323,43 +323,53 @@ public class ResourceDetailDialog extends Dialog
     private void loadDetails()
     {
         detailsPanel.removeAll();
-        try
+        Div loading = new Div();
+        loading.setText("Loading...");
+        loading.addClassName("k8sui-empty");
+        detailsPanel.add(loading);
+
+        UI ui = UI.getCurrent();
+        async.run(ui,
+            () -> resources.get(context, kind, namespace, name),
+            this::renderDetails,
+            error -> {
+                detailsPanel.removeAll();
+                detailsPanel.add(new Paragraph("Could not load details: " + error.getMessage()));
+            });
+    }
+
+    private void renderDetails(JsonNode item)
+    {
+        detailsPanel.removeAll();
+        JsonNode metadata = item.path("metadata");
+
+        VerticalLayout facts = new VerticalLayout();
+        facts.setPadding(false);
+        facts.add(fact("Name", metadata.path("name").asText("")));
+        if (ResourceKind.namespaced(kind))
         {
-            JsonNode item = resources.get(context, kind, namespace, name);
-            JsonNode metadata = item.path("metadata");
-
-            VerticalLayout facts = new VerticalLayout();
-            facts.setPadding(false);
-            facts.add(fact("Name", metadata.path("name").asText("")));
-            if (ResourceKind.namespaced(kind))
-            {
-                facts.add(fact("Namespace", metadata.path("namespace").asText("")));
-            }
-            facts.add(fact("Created", metadata.path("creationTimestamp").asText("") + " ("
-                + AgeFormatter.age(metadata.path("creationTimestamp").asText("")) + " ago)"));
-
-            facts.add(section("Labels"));
-            facts.add(chipRow(metadata.path("labels")));
-
-            facts.add(section("Annotations"));
-            facts.add(keyValueList(metadata.path("annotations")));
-
-            JsonNode ownerRefs = metadata.path("ownerReferences");
-            if (ownerRefs.isArray() && !ownerRefs.isEmpty())
-            {
-                facts.add(section("Owner References"));
-                for (JsonNode ref : ownerRefs)
-                {
-                    facts.add(new Paragraph(ref.path("kind").asText("") + " / " + ref.path("name").asText("")));
-                }
-            }
-
-            detailsPanel.add(facts);
+            facts.add(fact("Namespace", metadata.path("namespace").asText("")));
         }
-        catch (Exception e)
+        facts.add(fact("Created", metadata.path("creationTimestamp").asText("") + " ("
+            + AgeFormatter.age(metadata.path("creationTimestamp").asText("")) + " ago)"));
+
+        facts.add(section("Labels"));
+        facts.add(chipRow(metadata.path("labels")));
+
+        facts.add(section("Annotations"));
+        facts.add(keyValueList(metadata.path("annotations")));
+
+        JsonNode ownerRefs = metadata.path("ownerReferences");
+        if (ownerRefs.isArray() && !ownerRefs.isEmpty())
         {
-            detailsPanel.add(new Paragraph("Could not load details: " + e.getMessage()));
+            facts.add(section("Owner References"));
+            for (JsonNode ref : ownerRefs)
+            {
+                facts.add(new Paragraph(ref.path("kind").asText("") + " / " + ref.path("name").asText("")));
+            }
         }
+
+        detailsPanel.add(facts);
     }
 
     private void buildYamlPanel()
@@ -381,39 +391,52 @@ public class ResourceDetailDialog extends Dialog
     private void loadYamlEditor()
     {
         yamlPanel.removeAll();
+        Div loading = new Div();
+        loading.setText("Loading...");
+        loading.addClassName("k8sui-empty");
+        yamlPanel.add(loading);
+
+        UI ui = UI.getCurrent();
+        async.run(ui,
+            () -> resources.getYaml(context, kind, namespace, name),
+            this::renderYamlEditor,
+            error -> {
+                yamlPanel.removeAll();
+                Notification.show("Could not load YAML: " + error.getMessage());
+            });
+    }
+
+    private void renderYamlEditor(String yaml)
+    {
+        yamlPanel.removeAll();
         TextArea editor = new TextArea();
         editor.setWidthFull();
         editor.setHeight("22rem");
         editor.getStyle().set("font-family", "monospace");
-
-        try
-        {
-            editor.setValue(resources.getYaml(context, kind, namespace, name));
-        }
-        catch (Exception e)
-        {
-            Notification.show("Could not load YAML: " + e.getMessage());
-            return;
-        }
+        editor.setValue(yaml);
 
         Button apply = new Button("Apply", e -> {
-            try
-            {
-                resources.applyYaml(context, ResourceKind.namespaced(kind) ? namespace : null, editor.getValue());
-                Notification success = Notification.show("Applied.");
-                success.addThemeVariants(NotificationVariant.LUMO_SUCCESS);
-                if (onApplied != null)
-                {
-                    onApplied.run();
-                }
-                loadDetails();
-            }
-            catch (Exception ex)
-            {
-                Notification error = Notification.show("Apply failed: " + ex.getMessage(), 8000,
-                    Notification.Position.MIDDLE);
-                error.addThemeVariants(NotificationVariant.LUMO_ERROR);
-            }
+            UI ui = UI.getCurrent();
+            String yamlText = editor.getValue();
+            async.run(ui,
+                () -> {
+                    resources.applyYaml(context, ResourceKind.namespaced(kind) ? namespace : null, yamlText);
+                    return null;
+                },
+                ignored -> {
+                    Notification success = Notification.show("Applied.");
+                    success.addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+                    if (onApplied != null)
+                    {
+                        onApplied.run();
+                    }
+                    loadDetails();
+                },
+                error -> {
+                    Notification errorNotification = Notification.show("Apply failed: " + error.getMessage(), 8000,
+                        Notification.Position.MIDDLE);
+                    errorNotification.addThemeVariants(NotificationVariant.LUMO_ERROR);
+                });
         });
         apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 

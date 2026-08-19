@@ -180,20 +180,19 @@ public class HelmReleasesView extends VerticalLayout
         Div valuesPanel = new Div();
         Button reveal = new Button("Reveal values (may contain secrets)", e -> {
             valuesPanel.removeAll();
-            try
-            {
-                TextArea editor = new TextArea();
-                editor.setWidthFull();
-                editor.setHeight("18rem");
-                editor.setReadOnly(true);
-                editor.getStyle().set("font-family", "monospace");
-                editor.setValue(helm.values(context, namespace, name));
-                valuesPanel.add(editor);
-            }
-            catch (Exception ex)
-            {
-                Notification.show("Could not load values: " + ex.getMessage());
-            }
+            UI ui = UI.getCurrent();
+            async.run(ui,
+                () -> helm.values(context, namespace, name),
+                values -> {
+                    TextArea editor = new TextArea();
+                    editor.setWidthFull();
+                    editor.setHeight("18rem");
+                    editor.setReadOnly(true);
+                    editor.getStyle().set("font-family", "monospace");
+                    editor.setValue(values);
+                    valuesPanel.add(editor);
+                },
+                error -> Notification.show("Could not load values: " + error.getMessage()));
         });
         reveal.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);
 

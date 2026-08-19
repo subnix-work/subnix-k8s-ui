@@ -39,29 +39,12 @@ public class MainLayout extends AppLayout implements RouterLayout
 {
     @Inject
     public MainLayout(KubernetesClientProvider provider, KubeconfigContexts kubeconfigContexts,
-        ResourceService resources, NamespaceFilter namespaceFilter, ContextFilter contextFilter)
+        ResourceService resources, NamespaceFilter namespaceFilter, ContextFilter contextFilter, Async async)
     {
         DrawerToggle toggle = new DrawerToggle();
 
         Span title = new Span("subnix-k8s-ui");
         title.addClassName("k8sui-nav-title");
-
-        // One clear, up-front signal if the currently selected cluster
-        // context is unreachable, rather than letting the ComboBox loads
-        // below each independently fail with their own less-specific
-        // notification for the same underlying cause.
-        boolean clusterReachable = true;
-        try
-        {
-            provider.forContext(contextFilter.getContext()).getKubernetesVersion();
-        }
-        catch (Exception e)
-        {
-            clusterReachable = false;
-            Notification unreachable = Notification.show(
-                "Cannot reach the Kubernetes cluster: " + e.getMessage(), 8000, Notification.Position.MIDDLE);
-            unreachable.addThemeVariants(NotificationVariant.LUMO_ERROR);
-        }
 
         ComboBox<String> contextBox = new ComboBox<>();
         contextBox.setPlaceholder("kubeconfig default context");
@@ -80,7 +63,6 @@ public class MainLayout extends AppLayout implements RouterLayout
         namespaceBox.addClassName("k8sui-search");
         namespaceBox.setClearButtonVisible(true);
         namespaceBox.setWidth("14rem");
-        namespaceBox.setItems(clusterReachable ? loadNamespaces(resources, contextFilter.getContext()) : List.of());
         namespaceBox.setValue(namespaceFilter.getNamespace());
         namespaceBox.addValueChangeListener(e -> {
             namespaceFilter.setNamespace(e.getValue());
@@ -107,6 +89,56 @@ public class MainLayout extends AppLayout implements RouterLayout
         }
 
         addToDrawer(nav);
+
+        // Deferred via Async: with @Push active app-wide, this constructor
+        // runs on the push channel for every single navigation (MainLayout
+        // wraps every route) -- calling the cluster synchronously here held
+        // the VaadinSession lock on the Vert.x thread for the whole
+        // version-check + namespace-list round trip, tripping
+        // BlockedThreadChecker on large clusters. Two independent try/catch
+        // outcomes (unreachable vs. namespaces-failed-to-load) are preserved
+        // via NavbarLoad so the distinct error messages survive the move.
+        UI ui = UI.getCurrent();
+        async.run(ui,
+            () -> loadNavbarData(provider, resources, contextFilter),
+            result -> {
+                namespaceBox.setItems(result.namespaces());
+                if (result.errorMessage() != null)
+                {
+                    Notification n = Notification.show(result.errorMessage(), 8000, Notification.Position.MIDDLE);
+                    n.addThemeVariants(NotificationVariant.LUMO_ERROR);
+                }
+            },
+            error -> {
+                Notification n = Notification.show(
+                    "Cannot reach the Kubernetes cluster: " + error.getMessage(), 8000, Notification.Position.MIDDLE);
+                n.addThemeVariants(NotificationVariant.LUMO_ERROR);
+            });
+    }
+
+    private record NavbarLoad(List<String> namespaces, String errorMessage)
+    {
+    }
+
+    private static NavbarLoad loadNavbarData(KubernetesClientProvider provider, ResourceService resources,
+        ContextFilter contextFilter)
+    {
+        try
+        {
+            provider.forContext(contextFilter.getContext()).getKubernetesVersion();
+        }
+        catch (Exception e)
+        {
+            return new NavbarLoad(List.of(), "Cannot reach the Kubernetes cluster: " + e.getMessage());
+        }
+        try
+        {
+            return new NavbarLoad(loadNamespaces(resources, contextFilter.getContext()), null);
+        }
+        catch (Exception e)
+        {
+            return new NavbarLoad(List.of(), "Could not load namespaces: " + e.getMessage());
+        }
     }
 
     private static List<String> loadContexts(KubeconfigContexts kubeconfigContexts)
@@ -125,15 +157,8 @@ public class MainLayout extends AppLayout implements RouterLayout
     private static List<String> loadNamespaces(ResourceService resources, String context)
     {
         List<String> namespaces = new ArrayList<>();
-        try
-        {
-            resources.list(context, "namespaces").path("items")
-                .forEach(item -> namespaces.add(item.path("metadata").path("name").asText("")));
-        }
-        catch (Exception e)
-        {
-            Notification.show("Could not load namespaces: " + e.getMessage());
-        }
+        resources.list(context, "namespaces").path("items")
+            .forEach(item -> namespaces.add(item.path("metadata").path("name").asText("")));
         return namespaces;
     }
 

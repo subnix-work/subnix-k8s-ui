@@ -299,7 +299,7 @@ public class ResourceListView extends VerticalLayout implements HasUrlParameter<
             actions.add(actionButton("Logs", e -> {
                 try
                 {
-                    new PodLogsDialog(podLogs, contextFilter.getContext(), podNs, name, containers).open();
+                    new PodLogsDialog(podLogs, async, contextFilter.getContext(), podNs, name, containers).open();
                 }
                 catch (Exception ex)
                 {
@@ -309,7 +309,7 @@ public class ResourceListView extends VerticalLayout implements HasUrlParameter<
             actions.add(actionButton("Exec", e -> {
                 try
                 {
-                    new PodExecDialog(podExec, contextFilter.getContext(), podNs, name, containers).open();
+                    new PodExecDialog(podExec, async, contextFilter.getContext(), podNs, name, containers).open();
                 }
                 catch (Exception ex)
                 {
